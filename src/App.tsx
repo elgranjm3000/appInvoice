@@ -1,87 +1,161 @@
+import React, { useEffect, useState } from 'react';
 import { Redirect, Route } from 'react-router-dom';
 import {
   IonApp,
-  IonIcon,
-  IonLabel,
   IonRouterOutlet,
+  IonTabs,
   IonTabBar,
   IonTabButton,
-  IonTabs,
-  setupIonicReact
+  IonIcon,
+  IonLabel,
+  IonSpinner,
+  setupIonicReact,
 } from '@ionic/react';
 import { IonReactRouter } from '@ionic/react-router';
-import { ellipse, square, triangle } from 'ionicons/icons';
-import Tab1 from './pages/Tab1';
-import Tab2 from './pages/Tab2';
-import Tab3 from './pages/Tab3';
+import {
+  homeOutline,
+  cubeOutline,
+  documentTextOutline,
+  peopleOutline,
+  settingsOutline,
+} from 'ionicons/icons';
 
-/* Core CSS required for Ionic components to work properly */
-import '@ionic/react/css/core.css';
+// Theme
+import './theme/global.css';
 
-/* Basic CSS for apps built with Ionic */
-import '@ionic/react/css/normalize.css';
-import '@ionic/react/css/structure.css';
-import '@ionic/react/css/typography.css';
+// Pages
+import LoginPage from './pages/auth/LoginPage';
+import RegisterPage from './pages/auth/RegisterPage';
+import HomePage from './pages/home/HomePage';
+import InventoryPage from './pages/inventory/InventoryPage';
+import ProductDetailPage from './pages/inventory/ProductDetailPage';
+import ClientsPage from './pages/clients/ClientsPage';
+import ClientDetailPage from './pages/clients/ClientDetailPage';
+import InvoicesPage from './pages/invoices/InvoicesPage';
+import NewInvoicePage from './pages/invoices/NewInvoicePage';
+import InvoiceDetailPage from './pages/invoices/InvoiceDetailPage';
+import SettingsPage from './pages/settings/SettingsPage';
 
-/* Optional CSS utils that can be commented out */
-import '@ionic/react/css/padding.css';
-import '@ionic/react/css/float-elements.css';
-import '@ionic/react/css/text-alignment.css';
-import '@ionic/react/css/text-transformation.css';
-import '@ionic/react/css/flex-utils.css';
-import '@ionic/react/css/display.css';
+// Store & Services
+import { useAuthStore, useSettingsStore } from './store';
+import { authService, productService, clientService, invoiceService } from './services';
 
-/**
- * Ionic Dark Mode
- * -----------------------------------------------------
- * For more info, please see:
- * https://ionicframework.com/docs/theming/dark-mode
- */
+setupIonicReact({
+  mode: 'ios',
+});
 
-/* import '@ionic/react/css/palettes/dark.always.css'; */
-/* import '@ionic/react/css/palettes/dark.class.css'; */
-import '@ionic/react/css/palettes/dark.system.css';
+// Main Tabs Component
+const MainTabs: React.FC = () => {
+  return (
+    <IonTabs>
+      <IonRouterOutlet>
+        <Route exact path="/tabs/home" component={HomePage} />
+        <Route exact path="/tabs/inventory" component={InventoryPage} />
+        <Route exact path="/tabs/invoices" component={InvoicesPage} />
+        <Route exact path="/tabs/clients" component={ClientsPage} />
+        <Route exact path="/tabs/settings" component={SettingsPage} />
+        <Route exact path="/tabs">
+          <Redirect to="/tabs/home" />
+        </Route>
+      </IonRouterOutlet>
 
-/* Theme variables */
-import './theme/variables.css';
+      <IonTabBar slot="bottom">
+        <IonTabButton tab="home" href="/tabs/home">
+          <IonIcon icon={homeOutline} />
+          <IonLabel>Inicio</IonLabel>
+        </IonTabButton>
 
-setupIonicReact();
+        <IonTabButton tab="inventory" href="/tabs/inventory">
+          <IonIcon icon={cubeOutline} />
+          <IonLabel>Inventario</IonLabel>
+        </IonTabButton>
 
-const App: React.FC = () => (
-  <IonApp>
-    <IonReactRouter>
-      <IonTabs>
+        <IonTabButton tab="invoices" href="/tabs/invoices">
+          <IonIcon icon={documentTextOutline} />
+          <IonLabel>Facturas</IonLabel>
+        </IonTabButton>
+
+        <IonTabButton tab="clients" href="/tabs/clients">
+          <IonIcon icon={peopleOutline} />
+          <IonLabel>Clientes</IonLabel>
+        </IonTabButton>
+
+        <IonTabButton tab="settings" href="/tabs/settings">
+          <IonIcon icon={settingsOutline} />
+          <IonLabel>Ajustes</IonLabel>
+        </IonTabButton>
+      </IonTabBar>
+    </IonTabs>
+  );
+};
+
+const App: React.FC = () => {
+  const { checkAuth, isLoading, isAuthenticated } = useAuthStore();
+  const { fetchSettings } = useSettingsStore();
+  const [isInitialized, setIsInitialized] = useState(false);
+
+  useEffect(() => {
+    const initializeApp = async () => {
+      await authService.initializeDemoUser();
+      await productService.initializeDemoData();
+      await clientService.initializeDemoData();
+      await invoiceService.initializeDemoData();
+      await checkAuth();
+      await fetchSettings();
+      setIsInitialized(true);
+    };
+
+    initializeApp();
+  }, []);
+
+  if (!isInitialized || isLoading) {
+    return (
+      <IonApp>
+        <div style={{
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          alignItems: 'center',
+          height: '100vh',
+          gap: '16px',
+        }}>
+          <IonSpinner name="crescent" />
+          <span style={{ color: 'var(--text-muted)' }}>Cargando...</span>
+        </div>
+      </IonApp>
+    );
+  }
+
+  return (
+    <IonApp>
+      <IonReactRouter>
         <IonRouterOutlet>
-          <Route exact path="/tab1">
-            <Tab1 />
-          </Route>
-          <Route exact path="/tab2">
-            <Tab2 />
-          </Route>
-          <Route path="/tab3">
-            <Tab3 />
-          </Route>
+          <Route exact path="/login" component={LoginPage} />
+          <Route exact path="/register" component={RegisterPage} />
+          
+          {/* Product Routes */}
+          <Route exact path="/product/new" component={ProductDetailPage} />
+          <Route exact path="/product/:id" component={ProductDetailPage} />
+          
+          {/* Invoice Routes */}
+          <Route exact path="/invoices/new" component={NewInvoicePage} />
+          <Route exact path="/invoice/:id" component={InvoiceDetailPage} />
+          
+          {/* Client Routes */}
+          <Route exact path="/client/new" component={ClientDetailPage} />
+          <Route exact path="/client/:id" component={ClientDetailPage} />
+          
+          {/* Main Tabs */}
+          <Route path="/tabs" component={MainTabs} />
+          
+          {/* Root Redirect */}
           <Route exact path="/">
-            <Redirect to="/tab1" />
+            {isAuthenticated ? <Redirect to="/tabs/home" /> : <Redirect to="/login" />}
           </Route>
         </IonRouterOutlet>
-        <IonTabBar slot="bottom">
-          <IonTabButton tab="tab1" href="/tab1">
-            <IonIcon aria-hidden="true" icon={triangle} />
-            <IonLabel>Tab 1</IonLabel>
-          </IonTabButton>
-          <IonTabButton tab="tab2" href="/tab2">
-            <IonIcon aria-hidden="true" icon={ellipse} />
-            <IonLabel>Tab 2</IonLabel>
-          </IonTabButton>
-          <IonTabButton tab="tab3" href="/tab3">
-            <IonIcon aria-hidden="true" icon={square} />
-            <IonLabel>Tab 3</IonLabel>
-          </IonTabButton>
-        </IonTabBar>
-      </IonTabs>
-    </IonReactRouter>
-  </IonApp>
-);
+      </IonReactRouter>
+    </IonApp>
+  );
+};
 
 export default App;
